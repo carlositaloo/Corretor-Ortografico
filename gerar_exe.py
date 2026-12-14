@@ -17,6 +17,47 @@ RAIZ = Path(__file__).resolve().parent
 DIST = RAIZ / "dist" / "Corretor"
 BUILD = RAIZ / "build"
 ICONE = BUILD / "corretor.ico"
+INFO_VERSAO = BUILD / "versao.txt"
+
+# Nome, versão e autor gravados no .exe (aba Detalhes em Propriedades).
+# Um .exe sem essas informações parece "anônimo" e o antivírus desconfia mais.
+VERSAO = (1, 1, 0, 0)
+AUTOR = "Carlos Italo"
+PRODUTO = "Corretor Ortográfico"
+DESCRICAO = "Corretor Ortográfico com IA local"
+
+
+def gerar_info_versao() -> None:
+    """Cria o arquivo de versão que o PyInstaller grava dentro do .exe."""
+    v = ".".join(str(n) for n in VERSAO)
+    campos = {
+        "CompanyName": AUTOR,
+        "FileDescription": DESCRICAO,
+        "FileVersion": v,
+        "InternalName": "Corretor",
+        "LegalCopyright": f"Copyright (c) 2026 {AUTOR} - Licença MIT",
+        "OriginalFilename": "Corretor.exe",
+        "ProductName": PRODUTO,
+        "ProductVersion": v,
+    }
+    textos = ",\n".join(f"          StringStruct({k!r}, {val!r})" for k, val in campos.items())
+    BUILD.mkdir(exist_ok=True)
+    INFO_VERSAO.write_text(
+        f"""VSVersionInfo(
+  ffi=FixedFileInfo(filevers={VERSAO}, prodvers={VERSAO}, mask=0x3f, flags=0x0,
+                    OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
+  kids=[
+    StringFileInfo([
+      StringTable('041604B0', [
+{textos}
+      ])
+    ]),
+    VarFileInfo([VarStruct('Translation', [0x0416, 1200])])
+  ]
+)
+""",
+        encoding="utf-8",
+    )
 
 
 def gerar_icone() -> None:
@@ -54,9 +95,13 @@ def copiar_pasta(origem: Path, destino: Path) -> None:
 
 def main() -> int:
     gerar_icone()
+    gerar_info_versao()
     cmd = [
         sys.executable, "-m", "PyInstaller",
         "--noconfirm", "--clean", "--windowed",
+        # Sem UPX: .exe comprimido com UPX é um dos sinais que mais dispara antivírus.
+        "--noupx",
+        "--version-file", str(INFO_VERSAO),
         "--name", "Corretor",
         "--distpath", str(RAIZ / "dist"),
         "--workpath", str(BUILD),
